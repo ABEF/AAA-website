@@ -143,6 +143,7 @@ export class DeploymentAPI {
     if(!object(p.lifecycle)||typeof p.lifecycle.new_economic_work_available_by_lifecycle!=='boolean'||typeof p.minting?.available_by_controls!=='boolean')fail('Missing canonical lifecycle');
     if(this.manifest.schema===5&&(p.minting.channel!=='opensea'||p.minting.direct_transaction_preparation_supported!==false||p.minting.available!==null||p.minting.stage_eligibility!=='unverified'||typeof p.minting.paused!=='boolean'||p.minting.available_by_controls!==(!p.minting.paused&&p.lifecycle.new_economic_work_available_by_lifecycle)))fail('OpenSea mint channel or eligibility observation differs');
     if(p.fixed_block_nft_view_profile!==undefined&&(p.fixed_block_nft_view_profile!==1||!isAccounting7Profile(this.manifest)))fail('Unsupported fixed-block NFT view profile');
+    if(this.manifest.wallet_summary_profile===1&&(this.manifest.schema!==5||p.complete_wallet_summary_profile!==1||p.wallet_view_profile!==2))fail('Reviewed complete-wallet summary capability is unavailable');
     return p;
   }
   async readiness(signal){if(this.manifest.schema===5)fail('Use OpenSea; direct mint readiness is unavailable for this profile');const r=await this.snapshot(await this.request('/v1/mint-readiness',undefined,signal));if(r.nft!==this.manifest.contracts.nft.address||!integer(r.minted,0,1000)||typeof r.new_minting_stopped!=='boolean')fail('Invalid mint readiness');return r;}
@@ -266,7 +267,7 @@ export class DeploymentAPI {
     try{
       const protocol=await this.protocol(controller.signal);
       if(protocol.wallet_view_profile!==undefined&&![1,2].includes(protocol.wallet_view_profile))fail('Unsupported wallet view profile');
-      const financials=isAccounting7Profile(this.manifest)&&[1,2].includes(protocol.wallet_view_profile)?await this.walletView(owner,protocol.provenance,{signal:controller.signal,lifecycle:protocol.lifecycle,profile:protocol.wallet_view_profile}):null;
+      const financials=isAccounting7Profile(this.manifest)&&[1,2].includes(protocol.wallet_view_profile)?await this.walletView(owner,protocol.provenance,{signal:controller.signal,lifecycle:protocol.lifecycle,profile:protocol.wallet_view_profile,...(this.manifest.wallet_summary_profile===1?{summaryProfile:protocol.complete_wallet_summary_profile}:{})}):null;
       const inventory=financials?financials.inventory:isAccounting7Profile(this.manifest)?await this.walletInventory(owner,protocol.provenance,{signal:controller.signal,lifecycle:protocol.lifecycle}):await this.snapshot(await this.request('/v1/wallets/'+owner+'/nfts',undefined,controller.signal));
       if(this.native&&inventory.provenance?.accounting_version!==this.manifest.accounting_version)fail('Wallet inventory omitted its native accounting profile');
       if(inventory.available!==true||inventory.wallet!==owner||inventory.nft_contract!==this.manifest.contracts.nft.address||
@@ -339,7 +340,14 @@ export class DeploymentAPI {
 
   walletView(owner,anchor,options={}){
     const profile=options.profile===undefined?1:options.profile;if(![1,2].includes(profile))fail('Unsupported wallet view profile');
+    if(this.manifest.wallet_summary_profile===1){
+      if(this.manifest.schema!==5||profile!==2||options.summaryProfile!==1)fail('Reviewed complete-wallet summary capability is required');
+    }else if(options.summaryProfile!==undefined)fail('Complete-wallet summary was not selected in the reviewed manifest');
     return (profile===2?readAggregateWallet:readCompactWallet)(this,owner,anchor,options,{raw,fail,clone,integer,object,ADDRESS,HASH,DIGEST});
+  }
+  walletCompleteSummary(owner,blockNumber,signal){
+    if(this.manifest.schema!==5||this.manifest.wallet_summary_profile!==1||!isAccounting7Profile(this.manifest)||!ADDRESS.test(owner)||owner===ZERO||!integer(blockNumber,this.manifest.deployment_block,Number.MAX_SAFE_INTEGER))fail('Invalid complete-wallet summary request');
+    return this.request(`/v1/wallets/${owner}/summary-all/${blockNumber}`,undefined,signal);
   }
   walletAggregate(owner,blockNumber,assetOffset=0,signal){
     if(!isAccounting7Profile(this.manifest)||!ADDRESS.test(owner)||owner===ZERO||!integer(blockNumber,this.manifest.deployment_block,Number.MAX_SAFE_INTEGER)||!integer(assetOffset,0,this.manifest.reward_assets.length-1)||assetOffset%4)fail('Invalid aggregate wallet cursor');

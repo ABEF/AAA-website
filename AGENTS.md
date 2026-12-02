@@ -6,13 +6,19 @@ The contract [current review](https://github.com/ABEF/AAA/blob/main/reports/CURR
 
 
 
+## Optional Source10 complete-wallet summary
+
+Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.
+
+This changes three read-only modules only. Signer, preparation, UI and public-null configurations remain unchanged; no live site/service/journal adoption occurs. Reader generation R10 does not rename canonicalV10. [Wire and limits](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#optional-complete-inventory-and-scalar-summary) and [current qualification](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md#maximum-wallet-follow-through-cwr07) own the measured acceptance and remaining provider/lineage/concurrency/adoption scope.
+
 ## Wallet aggregate read capability
 
 Keep default/explicit `wallet_view_profile:1` behavior separate from opt-in2.
 Capability2 requires reviewed backend `wallet_read_batch:1` and exact matching
 projection/checkpoint identities; never infer it from URLs, old payloads or HTTP
 failure. Browser schema/source labels and29/33 runtime pins do not change.
-Verify every16-ID ownership/summary page and every four-currency whole-wallet
+Without the explicit Source10 summary selector above, verify every16-ID ownership/summary page and every four-currency whole-wallet
 earnings page at one canonical inventory/block; partial income stays unavailable.
 Preserve raw units, full86,400s, one-second request starts/32queued, final identity
 and expiry checks. Isolated transport/explicit earnings-unavailable may preserve

@@ -1,5 +1,11 @@
 The [current project review](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md) and [current findings](https://github.com/ABEF/AAA/blob/main/docs/AUDIT_FINDINGS.md) own the cross-project assessment. Historical evidence below remains pinned to its original Git revision; it does not approve this consumer or a live rollout.
 
+## Optional Source10 complete-wallet summary
+
+Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.
+
+This changes three read-only modules only. Signer, preparation, UI and public-null configurations remain unchanged; no live site/service/journal adoption occurs. Reader generation R10 does not rename canonicalV10. [Wire and limits](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#optional-complete-inventory-and-scalar-summary) and [current qualification](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md#maximum-wallet-follow-through-cwr07) own the measured acceptance and remaining provider/lineage/concurrency/adoption scope.
+
 ## Optional wallet aggregate reads
 
 The local source9/source10 read consumer supports explicit `wallet_view_profile:2`:

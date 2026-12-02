@@ -27,8 +27,9 @@ export const SOURCE10_ROLES=Object.freeze(['access','nft','vault','rewards','roy
 const VERSIONS=Object.freeze({source_profile:10,mint_integration_version:2,accounting_version:7,lp_allocation_version:1,custody_version:5,protocol_policy_version:1,royalty_settlement_version:4,royalty_reporting_schema:5,
   pricing_version:2,routing_version:3,review_policy_version:2,governance_version:2,fee_intake_version:1,portfolio_version:2,maintenance_policy_version:3,rebalance_confirmation_version:3,
   idle_compounding_version:4,lp_routing_version:2,execution_quality_version:1,residual_exit_version:1,residual_reinvest_version:1});
-export const MINT_VERSIONS=Object.freeze([...Object.keys(VERSIONS),'canonical_schema','transaction_policy_schema','activation_policy_schema','execution_price_version']);
+export const MINT_VERSIONS=Object.freeze([...Object.keys(VERSIONS),'canonical_schema','transaction_policy_schema','activation_policy_schema','execution_price_version','wallet_summary_profile']);
 export function validateSource10Manifest(m){
+  if(m.wallet_summary_profile!==undefined&&m.wallet_summary_profile!==1)fail('Unsupported reviewed complete-wallet summary profile');
   const execution=m.execution_price_version??0;
   if(!Number.isSafeInteger(execution)||![0,1].includes(execution))fail('Unsupported explicit source10 execution-price version');
   if(m.schema!==5||Object.entries(VERSIONS).some(([key,value])=>m[key]!==((key==='lp_routing_version'&&execution===1)?3:value))||![1,2].includes(m.transaction_policy_schema)||(m.activation_policy_schema!==undefined&&![1,2].includes(m.activation_policy_schema))||m.canonical_schema!==SOURCE10_CANONICAL_SCHEMA||!keys(m.contracts,SOURCE10_ROLES))fail('Explicit source10/accounting7 exact-LP deployment profile is required');

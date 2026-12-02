@@ -137,9 +137,11 @@ export async function readCompactWallet(api,owner,anchor,{signal,lifecycle}={},h
 
 // Explicit profile2: ownership/LP/claimable pages and complete-wallet earnings
 // use separate bounded axes. No financial result is inferred from a subset.
-export async function readAggregateWallet(api,owner,anchor,{signal,lifecycle}={},h){
+export async function readAggregateWallet(api,owner,anchor,{signal,lifecycle,summaryProfile}={},h){
   const {raw,fail,clone,integer,object,ADDRESS,HASH,DIGEST}=h,m=api.manifest,revision=api.revision;
   if(!ADDRESS.test(owner)||owner==='0x'+'0'.repeat(40)||!object(anchor)||anchor.accounting_version!==7)fail('Invalid aggregate wallet request');
+  const completeSummary=summaryProfile===1;
+  if(summaryProfile!==undefined&&!completeSummary||completeSummary&&(m.schema!==5||m.wallet_summary_profile!==1)||m.wallet_summary_profile===1&&!completeSummary)fail('Complete-wallet summary selectors differ');
   anchor=clone(anchor);lifecycle=lifecycle===undefined?undefined:clone(lifecycle);
   const assets=[...m.reward_assets].sort((a,b)=>a.address<b.address?-1:a.address>b.address?1:0),assetIds=assets.map(a=>a.address),assetDigest=await digest(assetIds);
   const controller=new AbortController(),abort=()=>controller.abort(),expires=(anchor.block_timestamp+m.max_age_seconds)*1000;
@@ -182,6 +184,16 @@ export async function readAggregateWallet(api,owner,anchor,{signal,lifecycle}={}
   };
   try{
     active();timer=setTimeout(abort,expires-api.clock());await api.provenance(anchor);active();
+    if(completeSummary){
+      active();const part=await api.walletCompleteSummary(owner,anchor.block_number,controller.signal);active();envelope(part);
+      if(part.kind!=='fixed_block_complete_wallet_summary'||part.complete!==true||part.verified_count!==part.count||!Array.isArray(part.token_ids)||part.token_ids.length!==part.count||part.token_ids.some((id,i)=>raw(id)===0n||i&&raw(part.token_ids[i-1])>=raw(id))||['offset','chunk_size','next_offset','asset_offset','asset_chunk_size','asset_count','asset_ids','selected_asset_ids','asset_inventory_sha256','next_asset_offset','earnings','earnings_error'].some(key=>key in part))fail('Invalid complete-wallet summary inventory');
+      if(!object(part.summary)||Object.keys(part.summary).sort().join()!=='claimable_eth_wei,lp_usd_18')fail('Invalid complete-wallet summary totals');
+      if(part.summary.lp_usd_18===null)lpOk=false;else lp=raw(part.summary.lp_usd_18);
+      if(part.summary.claimable_eth_wei===null)ethOk=false;else eth=raw(part.summary.claimable_eth_wei);
+      if(!part.count&&(lp!==0n||eth!==0n))fail('Empty wallet cannot have positive totals');
+      ids=[...part.token_ids];first=part;
+      await api.provenance(part.provenance);active();
+    }else{
     let offset=0;
     do{
       active();const part=await api.request(`/v1/wallets/${owner}/view/${anchor.block_number}/${offset}/0`,undefined,controller.signal);active();envelope(part);
@@ -197,6 +209,7 @@ export async function readAggregateWallet(api,owner,anchor,{signal,lifecycle}={}
       ids.push(...part.token_ids);if(!first)first=part;
       await api.provenance(part.provenance);active();offset=next;
     }while(offset!==null);
+    }
     if(ids.length!==first.count||ids.some((id,i)=>i&&raw(ids[i-1])>=raw(id))||await digest(ids)!==first.inventory_sha256)fail('Incomplete aggregate wallet inventory');active();
     let assetOffset=0;
     do{
