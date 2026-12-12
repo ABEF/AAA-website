@@ -53,6 +53,8 @@ export function validatePrincipalReturn(n,m,lifecycle=n.lifecycle){
       !n.position.activated&&values.some(value=>value!==null&&value!==0n))fail('Principal return amounts do not reconcile');
     if(values[1]!==null&&values[1]>0n)owed=true;
   }
+  // Migration skips empty allocations. No successful payment can have two zero legs.
+  if(r.paid&&r.assets.every(a=>a.allocated_raw==='0'))fail('Paid principal requires a positive allocation');
   const payable=r.phase_code===3&&!r.paid&&owed;
   if(r.holder_claim_available_by_lifecycle!==payable||r.automatic_payout_available_by_lifecycle!==payable)fail('Principal payout flags contradict actual remaining amounts');
   return r;

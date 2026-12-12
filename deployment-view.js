@@ -22,7 +22,7 @@ export function positionEvolutionLabel(n){
   if([1,2].includes(r.phase_code)&&r.allocated===false&&r.paid===false)return 'LP exited · allocation pending';
   if(![2,3].includes(r.phase_code)||r.allocated!==true||!Array.isArray(r.assets)||r.assets.length!==2||
     !r.assets.every(a=>['allocated_raw','remaining_raw'].every(k=>typeof a?.[k]==='string'&&/^(0|[1-9][0-9]*)$/.test(a[k]))))return 'LP exited';
-  if(r.phase_code===3&&r.paid===true&&r.assets.every(a=>a.remaining_raw==='0'))return r.assets.every(a=>a.allocated_raw==='0')?'LP exited · no principal to return':'LP exited · principal paid';
+  if(r.phase_code===3&&r.paid===true&&r.assets.every(a=>a.remaining_raw==='0'))return r.assets.every(a=>a.allocated_raw==='0')?'LP exited':'LP exited · principal paid';
   if(r.paid===false&&r.assets.every(a=>a.remaining_raw===a.allocated_raw))return r.assets.every(a=>a.allocated_raw==='0')?'LP exited · no principal to return':r.phase_code===2?'LP exited · distribution not ready':'LP exited · payout pending';
   return 'LP exited';
 }
@@ -103,7 +103,7 @@ export function pendingLPText(n){
 }
 export function principalReturnNote(n){
   const r=n.principal_return;if(!r||r.phase==='operating')return '';
-  if(!r.available)return '<p class="small-note">Principal return unavailable. This is separate from rewards.</p>';
+  if(!r.available||r.paid===true&&(!Array.isArray(r.assets)||!r.assets.some(a=>/^[1-9][0-9]*$/.test(a?.allocated_raw))))return '<p class="small-note">Principal return unavailable. This is separate from rewards.</p>';
   return '<div class="small-note"><p>Collective LP exit · '+e(r.phase)+(r.paid?' · paid':'')+'</p>'+r.assets.map(a=>
     '<div>Principal remaining · '+e(a.symbol)+': '+(a.remaining_raw===null?'Not allocated yet':e(exactUnits(a.remaining_raw,a.decimals)))+'</div>'
   ).join('')+'<p>Principal is separate from rewards. Governance distributes it to the current NFT owner. Previously earned rewards and royalties remain separate.</p></div>';

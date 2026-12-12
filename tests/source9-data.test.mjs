@@ -46,6 +46,22 @@ test('paid principal stays historical with zero remaining and no payout flag',()
   for(const mutate of [n=>n.principal_return.assets[0].remaining_raw='1',n=>n.principal_return.assets[0].allocated_raw=null,n=>n.position.principal_redeemable=true,n=>n.principal_return.automatic_payout_available_by_lifecycle=true,n=>{n.principal_return.phase_code=2;n.principal_return.phase='allocating';}]){const {n,m}=setup('principal_paid');mutate(n);assert.throws(()=>validateFreshNFT(n,m,terms));}
 });
 
+test('paid exit requires a positive allocation while zero owed may remain unpaid',()=>{
+  const {n,m}=setup('principal_paid'),r=n.principal_return;
+  for(const a of r.assets)a.allocated_raw='0';
+  assert.throws(()=>validateFreshNFT(n,m,terms),/positive allocation/);
+  assert.match(principalReturnNote(n),/unavailable/);
+  r.paid=false;
+  assert.equal(validateFreshNFT(n,m,terms),n);
+  r.paid=true;
+  for(const a of r.assets){
+    a.allocated_raw='1';
+    assert.equal(validateFreshNFT(n,m,terms),n);
+    assert.match(principalReturnNote(n),/paid/);
+    a.allocated_raw='0';
+  }
+});
+
 test('collection principal phases bind the outer verified lifecycle',()=>{
   const {n,m}=setup('principal_ready'),life=n.lifecycle;delete n.lifecycle;
   assert.equal(validateFreshCollectionPosition(n,m,terms,life),n);

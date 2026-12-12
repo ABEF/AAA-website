@@ -72,7 +72,7 @@ test('allocated pending payout and zero entitlement have distinct truthful label
   assert.equal(positionEvolutionLabel(exited(principal({phase_code:2,phase:'allocating'}))),'LP exited · distribution not ready');
   const zero=principal({assets:[{allocated_raw:'0',remaining_raw:'0'},{allocated_raw:'0',remaining_raw:'0'}]});
   assert.equal(positionEvolutionLabel(exited(zero)),'LP exited · no principal to return');
-  assert.equal(positionEvolutionLabel(exited({...zero,paid:true})),'LP exited · no principal to return');
+  assert.equal(positionEvolutionLabel(exited({...zero,paid:true})),'LP exited');
 });
 
 test('malformed or contradictory settlement stays generic instead of inventing paid state',()=>{
