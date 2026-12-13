@@ -1,8 +1,8 @@
 # AAA / ZZZ PoPL website instructions
 
-## Current assessment and archive policy — 27 November 2026
+## Project status and archive policy
 
-The contract [current review](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md) and [findings](https://github.com/ABEF/AAA/blob/main/docs/AUDIT_FINDINGS.md) own cross-project status. Historical narratives below are source-scoped evidence available at their exact Git revision. The current checkout keeps one report and one findings register plus necessary machine evidence; this replaces older blanket instructions to keep every historical report checked out. Keep all website signing/configuration, runtime/profile, journal and no-rollout boundaries below.
+Read the [PoPL Todo](https://github.com/ABEF/AAA/blob/main/TODO.md) for project status, open findings, evidence and roadmap. Preserve the exact version scope of earlier website evidence and keep runtime, signer, deployment and journal settings unchanged.
 
 
 
@@ -10,7 +10,7 @@ The contract [current review](https://github.com/ABEF/AAA/blob/main/reports/CURR
 
 Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.
 
-This changes three read-only modules only. Signer, preparation, UI and public-null configurations remain unchanged; no live site/service/journal adoption occurs. Reader generation R10 does not rename canonicalV10. [Wire and limits](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#optional-complete-inventory-and-scalar-summary) and [current qualification](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md#maximum-wallet-follow-through-cwr07) own the measured acceptance and remaining provider/lineage/concurrency/adoption scope.
+This changes three read-only modules only. Signer, preparation, UI and public-null configurations remain unchanged; no live site/service/journal adoption occurs. Reader generation R10 does not rename canonicalV10. [Wire and limits](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#optional-complete-inventory-and-scalar-summary) and [historical CWR07 evidence](https://github.com/ABEF/AAA/blob/ed636580b72875d9f69d8d3cf1ec5d71b553fc2e/reports/CURRENT_REVIEW.md#maximum-wallet-follow-through-cwr07) own the measured acceptance and remaining provider/lineage/concurrency/adoption scope.
 
 ## Wallet aggregate read capability
 
@@ -257,7 +257,7 @@ or qualify marketplace/hosting.
 
 ## Documentation and verification
 
-Current contract source is [accounting7/LP-allocation1/portfolio2/custody5/Entry3/royalty4](https://github.com/ABEF/AAA/blob/main/docs/POSITION_V7.md)
+The selected release is [fixed-artwork V12](https://github.com/ABEF/AAA/blob/main/TODO.md#p01). The earlier Source10 consumer targets [accounting7/LP-allocation1/portfolio2/custody5/Entry3/royalty4](https://github.com/ABEF/AAA/blob/main/docs/POSITION_V7.md)
 with [mint2/canonicalV10/schema17](https://github.com/ABEF/AAA/blob/main/docs/OPENSEA_MINT.md).
 The local source9 consumer retains V9/schema16; do not relabel its schema4 manifest,
 29 browser pins or fixtures as V10. Source10/schema5 adds its separate33-pin V10
@@ -278,7 +278,7 @@ call that seeded depth public market qualification or infer extension signing,
 production providers, operating acceptance or a site rollout. Preserve original
 failed attempts and source scopes; do not add overlapping test stages.
 
-The contract repository's docs/project-todo.json generates its sole TODO.md.
+Edit the contract repository's TODO.md directly and verify it using scripts/sync-project-todo.py --check.
 No website Todo page. Keep feature/operator/roadmap/release/context there current;
 preserve historical report bytes and exact source/evidence scope. User-declined
 sale-rights UI is Not planned, not implemented.

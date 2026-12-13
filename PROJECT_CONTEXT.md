@@ -4,7 +4,7 @@
 
 Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.
 
-This changes three read-only modules only. Signer, preparation, UI and public-null configurations remain unchanged; no live site/service/journal adoption occurs. Reader generation R10 does not rename canonicalV10. [Wire and limits](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#optional-complete-inventory-and-scalar-summary) and [current qualification](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md#maximum-wallet-follow-through-cwr07) own the measured acceptance and remaining provider/lineage/concurrency/adoption scope.
+This changes three read-only modules only. Signer, preparation, UI and public-null configurations remain unchanged; no live site/service/journal adoption occurs. Reader generation R10 does not rename canonicalV10. [Wire and limits](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#optional-complete-inventory-and-scalar-summary) and [historical CWR07 evidence](https://github.com/ABEF/AAA/blob/ed636580b72875d9f69d8d3cf1ec5d71b553fc2e/reports/CURRENT_REVIEW.md#maximum-wallet-follow-through-cwr07) own the measured acceptance and remaining provider/lineage/concurrency/adoption scope.
 
 ## Current wallet-read source boundary
 
@@ -16,7 +16,7 @@ canonical completeness and existing limits remain. The backend opt-in and
 matching checkpoint/configuration/provider qualification are separate adoption
 work. No current3/popldemo build, site, service, Anvil or journal changed; the
 shared signer stays Anvil-only and both public configurations stay null.
-Use [the current report](https://github.com/ABEF/AAA/blob/main/reports/CURRENT_REVIEW.md)
+Use [the project Todo](https://github.com/ABEF/AAA/blob/main/TODO.md#verification-and-history)
 for verification scopes and [the read profile](https://github.com/ABEF/AAA/blob/main/docs/SOURCE9_WEBSITE_PROFILE.md#complete-wallet-reads)
 for the capability, ephemeral read-tool and failure contracts. Historical source
 evidence below retains its original dates and does not qualify this new path.
@@ -157,7 +157,7 @@ or qualify marketplace/hosting.
 
 ## Current implementation and evidence
 
-Current contract source is [accounting7/LP-allocation1/custody5](https://github.com/ABEF/AAA/blob/main/docs/POSITION_V7.md),
+The selected release is [fixed-artwork V12](https://github.com/ABEF/AAA/blob/main/TODO.md#p01). The earlier Source10 consumer targets [accounting7/LP-allocation1/custody5](https://github.com/ABEF/AAA/blob/main/docs/POSITION_V7.md),
 with portfolio2/direct Entry3/review2/royalty4/reporting5 and
 [SeaDrop mint2/canonicalV10/schema17](https://github.com/ABEF/AAA/blob/main/docs/OPENSEA_MINT.md).
 The local [source10 consumer](https://github.com/ABEF/AAA/blob/main/docs/SOURCE10_WEBSITE_PROFILE.md) implements website schema5,
