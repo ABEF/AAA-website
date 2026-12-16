@@ -1,0 +1,42 @@
+* {box-sizing:border-box}
+:root {color-scheme:dark; font:16px/1.5 system-ui,sans-serif; color:#f3f5ff; background:#0b0d14; --accent:#74efd5; --line:#2c303e; --dim:#adb6c9}
+body {margin:0; background:radial-gradient(ellipse at 75% -240px,#103639,transparent 600px); min-height:100vh}
+header,main,footer {width:min(1170px,93%); margin:auto}
+header,footer,.line,.row {display:flex; align-items:center; justify-content:space-between; gap:12px}
+header {padding:24px 0; border-bottom:1px solid var(--line); font-size:26px; font-weight:800; letter-spacing:-1px}
+.pill,.label,label {font:600 .75rem/1.6 system-ui; letter-spacing:.09em; text-transform:uppercase; color:var(--accent)}
+.pill {padding:5px 13px; border-radius:2rem; background:#153330}
+.dot,summary {color:var(--accent)}
+main {padding:clamp(28px,6vw,64px) 0}
+h1 {font-size:clamp(2rem,4vw,3rem); margin:0; letter-spacing:-.04em}
+h2,h3 {font-size:1.16rem; margin:.6em 0}
+p,footer {color:var(--dim); margin:.5em 0; overflow-wrap:anywhere}
+footer {padding:22px 0; border-top:1px solid var(--line); font-size:.86rem}
+form {margin:24px 0}
+.line {flex-wrap:wrap; margin:8px 0}
+input,select,button {border:1px solid var(--line); padding:12px 14px; border-radius:10px; font:inherit; font-size:.92rem; color:inherit; background:#10141e; min-width:0; max-width:100%}
+input {flex:1 1 11rem; font-variant-numeric:tabular-nums}
+button {cursor:pointer; background:var(--accent); color:#062321; font-weight:650}
+button.quiet {background:#191d29; color:#efeff6}
+button:hover {filter:brightness(1.13)}
+button:disabled {opacity:.55; cursor:wait}
+#status,.note {font-size:.875rem; padding:12px 0}
+#status {border-bottom:1px solid var(--line)}
+.grid,.metrics {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr)); gap:18px}
+.metrics {grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); margin:24px 0; gap:12px}
+.metric,article {padding:18px; border:1px solid var(--line); background:linear-gradient(130deg,#171b27,#11141e); border-radius:18px; min-width:0}
+.metric strong {display:block; font-size:1.4rem; overflow-wrap:anywhere; margin-top:5px}
+article {align-self:start}
+.art {display:grid; place-items:center; background:#090c15; border-radius:13px; aspect-ratio:1.33; overflow:hidden}
+.art img {width:100%; height:100%; object-fit:contain; min-height:0}
+.row {padding:7px 0; font-size:.9rem; color:var(--dim)}
+.row span:last-child {color:#eef2fa; text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.row span:first-child {flex-shrink:0; max-width:60%; overflow-wrap:anywhere}
+.traits {display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; font-size:.81rem; color:var(--dim); margin-bottom:14px}
+.traits b {color:#e8eaf5}
+details {border-top:1px solid var(--line); padding:12px 0; font-size:.89rem}
+summary {cursor:pointer}
+.preview {border-left:2px solid var(--accent); padding-left:12px; margin-top:12px; font-size:.82rem}
+.cyan {color:#61deef} .blue {color:#7bafff} .ivory {color:#fffff0} .violet {color:#ca9eff}
+.amber {color:#ffcb6c} .emerald {color:#6beabc} .crimson {color:#ff7291} .onyx {color:#a7adbc}
+@media (max-width:570px){#owner {flex-basis:100%} .metrics {grid-template-columns:1fr 1fr} .metric {padding:10px} .metric strong {font-size:1rem} .metric .label {font-size:.65rem} article {padding:14px} .line {gap:8px}}

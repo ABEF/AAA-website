@@ -1,5 +1,20 @@
 Use the [PoPL Todo](https://github.com/ABEF/AAA/blob/main/TODO.md) for qualification results, open findings and launch work. The [V12 wallet task](https://github.com/ABEF/AAA/blob/main/TODO.md#task-portfolio) tracks the new consumer. Source10 remains a separate V10 profile. Older evidence does not authorize a live rollout.
 
+## V12 portfolio and unsigned previews
+
+The separate [V12 page](v12/index.html) reads an address at one confirmed
+block. It has no signer, checkout, wallet permissions or service configuration.
+[Release pins](v12/release.js) default to null. The existing demo, Source10,
+public configuration, builds and hosted sites are independent.
+
+Use the [V12 operating procedure](https://github.com/ABEF/AAA/blob/main/docs/OPERATOR_MANUAL.md#review-the-v12-portfolio)
+for the isolated browser check. The [technical reference](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#v12-browser-profile)
+covers the reviewed deployment, same-origin API, exact addresses, gas and fee
+pins and revalidation. Include the existing pure Keccak helper in
+`deployment-source9.js` and the reviewed `assets/nfts/` tree in an isolated
+review copy. Serving this folder by itself is insufficient. There is no
+fallback to demo balances or the last wallet. Keep the public release null.
+
 ## Optional Source10 complete-wallet summary
 
 Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.

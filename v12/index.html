@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'">
+  <title>PoPL · Your positions</title>
+  <link rel="stylesheet" href="./portfolio.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header><span>PoPL<span class="dot">.</span></span><span class="pill">V12 · Read only</span></header>
+  <main>
+    <p class="label">Proof of permanent liquidity</p>
+    <h1>Your positions</h1>
+    <p id="description">Check your NFTs, attached liquidity and rewards at one confirmed block.</p>
+    <form id="lookup" hidden>
+      <label for="owner">Wallet address</label>
+      <div class="line"><input id="owner" required spellcheck="false" maxlength="42" autocomplete="off" placeholder="0x…">
+        <button id="submit">View positions</button><button type="button" class="quiet" id="clear">Clear</button></div>
+    </form>
+    <p id="status" role="status">No deployment configured. Wallet data is unavailable.</p>
+    <div id="view"></div>
+  </main>
+  <footer>Unsigned previews only. No wallet access or transactions. Minting takes place on OpenSea.</footer>
+</body>
+</html>
