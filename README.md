@@ -15,6 +15,11 @@ pins and revalidation. Include the existing pure Keccak helper in
 review copy. Serving this folder by itself is insufficient. There is no
 fallback to demo balances or the last wallet. Keep the public release null.
 
+In V12 the portfolio keeps its confirmed block. A newer unsigned preview
+checks that NFT at both block hashes and labels both blocks. A changed
+owner, position or selected claim amount requires a fresh portfolio.
+A preview never submits a transaction or updates the artwork.
+
 ## Optional Source10 complete-wallet summary
 
 Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.

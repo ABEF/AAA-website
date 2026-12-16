@@ -1,5 +1,5 @@
 // Typed, unsigned review only. The site never sends a wallet request or accepts arbitrary calldata.
-import {ZERO, ORDER, raw, need, same, expect, integer, address, HASH, SHA} from './reader.js';
+import {ZERO, ORDER, raw, need, same, expect, integer, address, HASH, SHA, reviewedPosition} from './reader.js';
 
 const word=n=>BigInt(n).toString(16).padStart(64,'0');
 const contract=a=>address(a) && a!==ZERO;
@@ -115,4 +115,62 @@ export function review(p,s,q,d,now) {
   need(same(d.transaction,{from:b.wallet,to,value:'0x'+native.toString(16),data,
     chainId:'0x'+p.chain.toString(16)}),'exact call');
   return {title,to,fee,value,asset:a,added,loss,warnings,until:d.expires_at};
+}
+
+// A preparation can land on a newer confirmed block. Keep the portfolio
+// anchored, and independently prove the selected NFT at both exact hashes.
+// A failed proof never retries preparation or switches to a latest read.
+export async function confirmedReview(p,s,c,q,d,read,signal,clock=()=>Math.floor(Date.now()/1000)){
+  const {block_number:block,block_hash:h,block_timestamp:t}=d.provenance;
+  const start=clock(), expires=s.timestamp+p.maxAgeSeconds;
+  const fresh=()=>{
+    signal.throwIfAborted();
+    const now=clock();
+    need(integer(now) && now>=start && start>=s.timestamp && now<expires,'expired portfolio');
+    return now;
+  };
+  need(s.cards.includes(c) && p.owner===s.owner && integer(block) && hash(h) && integer(t) &&
+    ((block===s.block && h===s.hash && t===s.timestamp) ||
+     (block>s.block && h!==s.hash && t>=s.timestamp)),'changed preview anchor');
+  const at={...s,block,hash:h,timestamp:t};
+  const result=review(p,at,q,d,fresh());
+  const claim=q.body.action==='claim';
+  const selected=claim?q.body.claims[0].token_id:q.body.token_id;
+  need(selected===c.id,'selected NFT');
+  if(claim)expect(d.provenance,s.deployment,'claim deployment');
+  let current=c;
+  if(block!==s.block){
+    const fetchAt=async view=>{
+      fresh();
+      const path='/v1/nfts/'+c.id+'/at/'+view.block+'/'+view.hash;
+      const item=await read(path,signal);
+      need(fresh()<result.until,'expired preview');
+      return reviewedPosition(p,view,c.id,item);
+    };
+    const original=await fetchAt(s);
+    expect(c,original,'original NFT changed');
+    current=await fetchAt(at);
+    const {ordinal,activated,status,shares,main,pool,legs,paid,allocated,principal}=c;
+    expect(current,{ordinal,activated,status,shares,main,pool,legs,paid,allocated,principal},'position changed');
+  }
+  if(claim){
+    const [{asset,royalty}]=q.body.claims;
+    const source=royalty?'royalties':'lp';
+    need((!royalty||current.royaltiesOpen) &&
+      current.balances[source].find(x=>x.asset===asset)?.amount===q.value,'claim balance changed');
+  } else {
+    need(current.value!==null,'unavailable attached value');
+    expect(d.current_attached_value,{available:true,usd_18:String(current.value),
+      source:'NFT.currentLPValue',includes_attributed_idle_and_compound:true},'attached value');
+    if(current.activated){
+      const ctx=d.liquidity_context;
+      need(current.pool===q.body.pool_id && ctx.portfolio.pool_id===current.pool &&
+        same(ctx.portfolio.physical_legs,current.legs) && ctx.lp_token_id===current.main &&
+        ctx.portfolio.main_lp_token_id===current.main &&
+        current.legs.some(x=>x.lp_token_id===ctx.lp_token_id && x.tick_lower===ctx.lower_tick &&
+          x.tick_upper===ctx.upper_tick),'growth position changed');
+    }
+  }
+  need(fresh()<result.until,'expired preview');
+  return {...result,block,until:Math.min(expires,result.until)};
 }

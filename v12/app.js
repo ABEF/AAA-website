@@ -3,7 +3,7 @@ import {V12Reader,address,ZERO,need} from './reader.js';
 import {inventory,picture} from './art.js';
 import {catalog} from './catalog.js';
 import {request} from './transport.js';
-import {intent,review} from './prepare.js';
+import {intent,confirmedReview} from './prepare.js';
 
 const by=id=>document.getElementById(id);
 const view=by('view'), status=by('status'), owner=by('owner');
@@ -129,11 +129,13 @@ function prepare(ctx,c,asset,kind,text,output,submit) {
   },{once:true});
   submit.disabled=true;
   output.textContent='Checking unsigned simulation…';
-  request(q.path,controller.signal,q.body).then(response=>{
+  request(q.path,controller.signal,q.body).then(async response=>{
     if(!valid())return;
-    const d=review(pins,snap,q,response,Math.floor(Date.now()/1000));
+    const d=await confirmedReview(pins,snap,c,q,response,request,controller.signal);
+    if(!valid())return;
     controller.until=d.until*1000;
     output.replaceChildren(el('strong',d.title+' · unsigned'),row('Amount',exact(d.value,d.asset.decimals)+' '+d.asset.symbol),
+      row('Portfolio block',String(snap.block)),row('Preview block',String(d.block)),
       row('To',d.to),row('Gas budget',exact(d.fee,18)+' ETH'));
     if(response.kind==='approval_required')output.append(row('Spender',pins.review.entry.target));
     if(d.added!==null)output.append(row('Added LP estimate',usd(d.added)),row('Loss limit',d.loss/100+'%'));

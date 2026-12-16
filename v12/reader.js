@@ -56,9 +56,108 @@ function period(list,selected) {
   });
 }
 
+function anchored(p,life,b,h,t,row,earnedCard=false){
+  expect(row,{chain_id:p.chain,lifecycle:life},'lifecycle');
+  expect(row.provenance,{block_number:b,block_hash:h,block_timestamp:t,confirmations:p.confirmations,
+    configuration_sha256:p.configuration,canonical_schema:12,mint_integration_version:3,protocol_policy_version:2,
+    mint_artwork_profile:3,artwork_order_hash:ORDER,finality:'confirmation_depth_only',
+    ...(earnedCard?{}:{accounting_version:7,protocol_finalized:false,eip1898_require_canonical:true})},'anchor identity');
+  need(integer(row.provenance.observed_head) && row.provenance.observed_head-b+1>=p.confirmations,'confirmations');
+}
+
+// Use the same ownership, membership, custody, return and balance proof for
+// portfolio cards and the selected NFT when an unsigned preview advances.
+export function reviewedPosition(p,s,id,item){
+  anchored(p,s.lifecycle,s.block,s.hash,s.timestamp,item);
+  expect(item.provenance,s.deployment,'NFT deployment block');
+  return position(p,s.lifecycle,s.timestamp,id,item,s.mintedCount,p.assets.map(a=>a.address));
+}
+function position(p,life,t,id,item,mintedCount,addresses){
+  const token={owner:p.owner,token_id:id};
+  expect(item,{...token,schema:2,traits_ready:true},'NFT identity');
+  expect(item.contracts,{nft:p.nft,access:p.access,vault:p.vault},'NFT deployment');
+  const info=p.artwork[id], pos=item.position;
+  need(info && info.ordinal===item.mint_ordinal && integer(info.ordinal) && info.ordinal>0 &&
+       info.ordinal<=mintedCount && same(info.traits,item.traits),'fixed artwork');
+  const weight=['Commun','Rare','Legendary'].indexOf(item.traits.rarity)+1;
+  need(weight && typeof pos.activated==='boolean' && pos.royalty_weight===(pos.activated?weight:0)
+       && typeof pos.principal_redeemable==='boolean','membership');
+  const shares=raw(pos.shares_raw), value=optional(pos.current_lp_value.raw);
+  expect(pos.current_lp_value,{available:value!==null,unit:'USD',decimals:18},'LP valuation');
+  const ret=item.principal_return, phase=life.lp_exit_phase_code;
+  need(integer(phase) && phase<=3 && life.lp_exit_started===(phase>0) &&
+    life.lp_exit_phase===['operating','closing','allocating','ready'][phase] &&
+    pos.evolution_value_available===(value!==null),'phase');
+  expect(ret,{available:true,phase_code:phase,phase:life.lp_exit_phase,beneficiary:p.owner},'principal');
+  need(typeof ret.paid==='boolean' && typeof ret.allocated==='boolean' &&
+    (!ret.allocated||phase>=2) && (phase!==3||ret.allocated) && (!ret.paid||phase===3) &&
+    same(ret.assets.map(r=>r.asset).sort(),[...p.lpAssets].sort()),'principal state');
+  const principal=ret.assets.map(r=>{
+    descriptor(r,p.assets[addresses.indexOf(r.asset)]);
+    const amount=optional(r.allocated_raw);
+    need((amount!==null)===ret.allocated && (!amount||shares>0n) &&
+      optional(r.remaining_raw)===(ret.paid?0n:amount) &&
+      optional(r.claimable_raw)===(phase===3?(ret.paid?0n:amount):null),'principal units');
+    return {asset:r.asset,amount};
+  });
+  const positive=principal.some(r=>r.amount>0n);
+  const payable=phase===3 && !ret.paid && positive;
+  need((!ret.paid||positive) && ret.holder_claim_available_by_lifecycle===payable &&
+    ret.automatic_payout_available_by_lifecycle===payable &&
+    pos.principal_redeemable===payable,'return eligibility');
+  if(!pos.activated) {
+    need(pos.status==='dormant' && pos.local_custody===null && shares===0n && value===0n && pos.evolution==='dormant','dormant');
+  } else if(pos.evolution==='lp_exited') {
+    need(pos.status==='exited' && pos.local_custody.lp_token_id===null &&
+      raw(pos.local_custody.share_numerator_raw)===shares && raw(pos.local_custody.share_denominator_raw)>=shares &&
+      value===0n && life.lp_exit_started===true && typeof item.principal_return.paid==='boolean','exit');
+  } else {
+    const c=pos.local_custody, portfolio=c.portfolio;
+    if(pos.status==='parked'){
+      need(phase<2 && shares>0n && raw(c.share_numerator_raw)===shares && raw(c.share_denominator_raw)>=shares &&
+        value===null && pos.evolution==='activated' && c.lp_token_id===null,'parked principal');
+    } else {
+    need(phase<2 && shares>0n && raw(c.share_numerator_raw)===shares && raw(c.share_denominator_raw)>=shares &&
+      pos.status==='active' && ['activated','enhanced','singularity'].includes(pos.evolution) &&
+      (value!==null||pos.evolution==='activated'),
+      'position');
+    const {main_lp_token_id:main,secondary_lp_token_id:second,physical_legs:legs}=portfolio;
+    need(raw(main)>0n && c.lp_token_id===main && (!second||second==='0'||raw(second)>0n && second!==main)
+      && same(legs.map(x=>x.lp_token_id).sort(),(second && second!=='0'?[main,second]:[main]).sort())
+      && legs.every(x=>Number.isSafeInteger(x.tick_lower) && Number.isSafeInteger(x.tick_upper) &&
+        x.tick_lower>=-887272 && x.tick_lower<x.tick_upper && x.tick_upper<=887272),'LP legs');
+    }
+  }
+  expect(item.royalty_reporting.opening,{activation_window_seconds:3600},'royalty window');
+  const opening=item.royalty_reporting.opening;
+  need(integer(opening.mint_end) && opening.claims_open_at===opening.mint_end+3600 &&
+    opening.claims_open===(t>=opening.claims_open_at),'royalty deadline');
+  const balances={};
+  for(const [category,assets] of [['lp',p.lpAssets],['royalties',p.royaltyAssets]]) {
+    const rows=item.claimable[category];
+    need(same(rows.map(r=>r.asset).sort(),[...assets].sort()),'balance inventory');
+    balances[category]=rows.map(r=>{
+      descriptor(r,p.assets[addresses.indexOf(r.asset)]);
+      const amount=optional(r.raw);
+      need(r.available===(amount!==null) && (amount===null||r.asset_verified===true) &&
+        (pos.activated||!amount),'claimable balance');
+      if(category==='royalties' && amount!==null)
+        expect(r,{claim_asset:r.asset,settlement_mode:'original_currency',conversion_required:false},'royalty currency');
+      need(category!=='royalties' || opening.claims_open || !amount,'locked royalty');
+      return {asset:r.asset,amount};
+    });
+  }
+  const custody=pos.local_custody;
+  const legs=pos.status==='active'?custody.portfolio.physical_legs.map(
+    ({lp_token_id,tick_lower,tick_upper})=>({lp_token_id,tick_lower,tick_upper})):[];
+  return {id,ordinal:info.ordinal,weight,activated:pos.activated,stage:pos.evolution,value,
+    balances,status:pos.status,principal,paid:ret.paid,allocated:ret.allocated,
+    royaltiesOpen:opening.claims_open,traits:info.traits,shares,main:custody?.lp_token_id??null,pool:custody?.pool_id??null,legs};
+}
+
+export {ZERO, ORDER, raw, need, same, expect, integer, address, HASH, SHA};
 // The owner must be authorized separately by the UI. Disconnect and account/network
 // events must call clear() synchronously. An older view cannot publish after it.
-export {ZERO, ORDER, raw, need, same, expect, integer, address, HASH, SHA};
 export class V12Reader {
   #request;
   #wall;
@@ -122,15 +221,12 @@ export class V12Reader {
       Number.isSafeInteger(t*1000),'anchor');
     timestamp=t*1000;
     active();
-    const snapshot=(row,earnedCard=false)=>{
-      expect(row,{chain_id:p.chain,lifecycle:life},'lifecycle');
-      expect(row.provenance,{block_number:b,block_hash:h,block_timestamp:t,confirmations:p.confirmations,
-        configuration_sha256:p.configuration,canonical_schema:12,mint_integration_version:3,protocol_policy_version:2,
-        mint_artwork_profile:3,artwork_order_hash:ORDER,finality:'confirmation_depth_only',
-        ...(earnedCard?{}:{accounting_version:7,protocol_finalized:false,eip1898_require_canonical:true})},'anchor identity');
-      need(integer(row.provenance.observed_head) && row.provenance.observed_head-b+1>=p.confirmations,'confirmations');
-    };
+    const snapshot=(row,earnedCard=false)=>anchored(p,life,b,h,t,row,earnedCard);
     snapshot(protocol);
+    const {deployment_block,deployment_block_hash}=anchor;
+    need(integer(deployment_block) && deployment_block<=b && typeof deployment_block_hash==='string' &&
+      HASH.test(deployment_block_hash) && BigInt(deployment_block_hash)>0n,'deployment block');
+    const deployment={deployment_block,deployment_block_hash};
     expect(protocol,{wallet_view_profile:2,fixed_block_nft_view_profile:1,complete_wallet_summary_profile:1},'capabilities');
     expect(protocol.contracts,{nft:p.nft},'collection');
     expect(protocol.minting,{channel:'opensea',direct_transaction_preparation_supported:false,
@@ -222,79 +318,8 @@ export class V12Reader {
       const item=await get(path+suffix);
       snapshot(item);
       const token={owner:p.owner,token_id:id};
-      expect(item,{...token,schema:2,traits_ready:true},'NFT identity');
-      expect(item.contracts,{nft:p.nft,access:p.access,vault:p.vault},'NFT deployment');
-      const info=p.artwork[id], pos=item.position;
-      need(info && info.ordinal===item.mint_ordinal && integer(info.ordinal) && info.ordinal>0 &&
-           info.ordinal<=history.minted_count && same(info.traits,item.traits),'fixed artwork');
-      const weight=['Commun','Rare','Legendary'].indexOf(item.traits.rarity)+1;
-      need(weight && typeof pos.activated==='boolean' && pos.royalty_weight===(pos.activated?weight:0)
-           && typeof pos.principal_redeemable==='boolean','membership');
-      const shares=raw(pos.shares_raw), value=optional(pos.current_lp_value.raw);
-      expect(pos.current_lp_value,{available:value!==null,unit:'USD',decimals:18},'LP valuation');
-      const ret=item.principal_return, phase=life.lp_exit_phase_code;
-      need(integer(phase) && phase<=3 && life.lp_exit_started===(phase>0) &&
-        life.lp_exit_phase===['operating','closing','allocating','ready'][phase] &&
-        pos.evolution_value_available===(value!==null),'phase');
-      expect(ret,{available:true,phase_code:phase,phase:life.lp_exit_phase,beneficiary:p.owner},'principal');
-      need(typeof ret.paid==='boolean' && typeof ret.allocated==='boolean' &&
-        (!ret.allocated||phase>=2) && (phase!==3||ret.allocated) && (!ret.paid||phase===3) &&
-        same(ret.assets.map(r=>r.asset).sort(),[...p.lpAssets].sort()),'principal state');
-      const principal=ret.assets.map(r=>{
-        descriptor(r,p.assets[addresses.indexOf(r.asset)]);
-        const amount=optional(r.allocated_raw);
-        need((amount!==null)===ret.allocated && (!amount||shares>0n) &&
-          optional(r.remaining_raw)===(ret.paid?0n:amount) &&
-          optional(r.claimable_raw)===(phase===3?(ret.paid?0n:amount):null),'principal units');
-        return {asset:r.asset,amount};
-      });
-      const positive=principal.some(r=>r.amount>0n);
-      const payable=phase===3 && !ret.paid && positive;
-      need((!ret.paid||positive) && ret.holder_claim_available_by_lifecycle===payable &&
-        ret.automatic_payout_available_by_lifecycle===payable &&
-        pos.principal_redeemable===payable,'return eligibility');
-      if(!pos.activated) {
-        need(pos.status==='dormant' && pos.local_custody===null && shares===0n && value===0n && pos.evolution==='dormant','dormant');
-      } else if(pos.evolution==='lp_exited') {
-        need(pos.status==='exited' && pos.local_custody.lp_token_id===null &&
-          raw(pos.local_custody.share_numerator_raw)===shares && raw(pos.local_custody.share_denominator_raw)>=shares &&
-          value===0n && life.lp_exit_started===true && typeof item.principal_return.paid==='boolean','exit');
-      } else {
-        const c=pos.local_custody, portfolio=c.portfolio;
-        if(pos.status==='parked'){
-          need(phase<2 && shares>0n && raw(c.share_numerator_raw)===shares && raw(c.share_denominator_raw)>=shares &&
-            value===null && pos.evolution==='activated' && c.lp_token_id===null,'parked principal');
-        } else {
-        need(phase<2 && shares>0n && raw(c.share_numerator_raw)===shares && raw(c.share_denominator_raw)>=shares &&
-          pos.status==='active' && ['activated','enhanced','singularity'].includes(pos.evolution) &&
-          (value!==null||pos.evolution==='activated'),
-          'position');
-        const {main_lp_token_id:main,secondary_lp_token_id:second,physical_legs:legs}=portfolio;
-        need(raw(main)>0n && c.lp_token_id===main && (!second||second==='0'||raw(second)>0n && second!==main)
-          && same(legs.map(x=>x.lp_token_id).sort(),(second && second!=='0'?[main,second]:[main]).sort())
-          && legs.every(x=>Number.isSafeInteger(x.tick_lower) && Number.isSafeInteger(x.tick_upper) &&
-            x.tick_lower>=-887272 && x.tick_lower<x.tick_upper && x.tick_upper<=887272),'LP legs');
-        }
-      }
-      expect(item.royalty_reporting.opening,{activation_window_seconds:3600},'royalty window');
-      const opening=item.royalty_reporting.opening;
-      need(integer(opening.mint_end) && opening.claims_open_at===opening.mint_end+3600 &&
-        opening.claims_open===(t>=opening.claims_open_at),'royalty deadline');
-      const balances={};
-      for(const [category,assets] of [['lp',p.lpAssets],['royalties',p.royaltyAssets]]) {
-        const rows=item.claimable[category];
-        need(same(rows.map(r=>r.asset).sort(),[...assets].sort()),'balance inventory');
-        balances[category]=rows.map(r=>{
-          descriptor(r,p.assets[addresses.indexOf(r.asset)]);
-          const amount=optional(r.raw);
-          need(r.available===(amount!==null) && (amount===null||r.asset_verified===true) &&
-            (pos.activated||!amount),'claimable balance');
-          if(category==='royalties' && amount!==null)
-            expect(r,{claim_asset:r.asset,settlement_mode:'original_currency',conversion_required:false},'royalty currency');
-          need(category!=='royalties' || opening.claims_open || !amount,'locked royalty');
-          return {asset:r.asset,amount};
-        });
-      }
+      expect(item.provenance,deployment,'NFT deployment block');
+      const card=position(p,life,t,id,item,history.minted_count,addresses);
       const previous=item.previously_claimed;
       need(typeof previous.available==='boolean','payout availability');
       let payouts=null;
@@ -316,14 +341,12 @@ export class V12Reader {
       const e=await get(path+'/earnings'+suffix);
       expect(e,token,'card ownership');
       const earned=earnings(e,p.assets,true);
-      if(!pos.activated)need(earned.all.every(r=>!r.lp&&!r.royalties) &&
+      if(!card.activated)need(earned.all.every(r=>!r.lp&&!r.royalties) &&
         (!payouts||payouts.every(r=>!r.lp&&!r.royalties)),'dormant income');
-      cards.push({id,ordinal:info.ordinal,weight,activated:pos.activated,stage:pos.evolution,value,
-                  balances,earned,payouts,status:pos.status,principal,paid:ret.paid,allocated:ret.allocated,
-                  royaltiesOpen:opening.claims_open,traits:info.traits});
+      cards.push({...card,earned,payouts});
     }
     active();
-    const snapshotResult={lifecycle:life,offset,owner:p.owner,block:b,hash:h,timestamp:t,ids,lp,native,earned:complete?{all,day}:null,cards};
+    const snapshotResult={lifecycle:life,deployment,mintedCount:history.minted_count,offset,owner:p.owner,block:b,hash:h,timestamp:t,ids,lp,native,earned:complete?{all,day}:null,cards};
     this.#expires=expired;
     this.#result=structuredClone(snapshotResult);
     return snapshotResult;
