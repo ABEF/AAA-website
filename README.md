@@ -20,6 +20,16 @@ checks that NFT at both block hashes and labels both blocks. A changed
 owner, position or selected claim amount requires a fresh portfolio.
 A preview never submits a transaction or updates the artwork.
 
+**Preview claim all** uses the unsigned claim planner. Each review covers
+up to 32 funded NFT, currency and reward-type combinations. Check the
+included amounts, exclusions and any further groups. A fresh review
+replaces the previous preview. No wallet access or automatic submission
+is enabled. Individual actions are still available.
+
+The optional same-origin artwork backup requires the exact reviewed
+`artworkCid` and the corresponding verified files. A failed image can be
+retried independently. Neither image route supplies ownership or balances.
+
 ## Optional Source10 complete-wallet summary
 
 Source10/schema5 can explicitly select manifest `wallet_summary_profile:1`. It requires protocol `complete_wallet_summary_profile:1` with existing `wallet_view_profile:2`, and a NEW reviewed backend/checkpoint configured `wallet_summary_batch:1`. One bounded summary verifies every NFT's actual owner, ordinal, custody, shares, LP value and native claimable books. Existing complete four-currency earnings pages and eight fixed-block card/history pairs remain, with exact units, full86,400s,120s expiry and all final checks. Missing/unknown opted capabilities or route failures never fall back. Omission retains prior behavior; Source9 rejects the new manifest selector.

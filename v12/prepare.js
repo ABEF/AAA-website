@@ -63,15 +63,21 @@ export function review(p,s,q,d,now) {
   let title,data,to=cfg.target,native=0n,added=null,loss=null,warnings=0;
   if(claim){
     expect(anchor,{configuration_sha256:p.configuration,transaction_configuration_sha256:cfg.identity},'claim config');
-    const [item]=b.claims;
+    const entries=q.entries??[q];
     expect(d,{kind:'unsigned_transaction_draft',approvals_required:false},'claim');
     expect(d.simulation,{succeeded:true,balance_overrides:false,gas_cap:d.network_gas.effective_gas_limit,
       gas_estimate:d.network_gas.estimated_units},'claim simulation');
-    need(d.claim_operations.length===1,'one selected reward');
-    expect(d.claim_operations[0],{...item,symbol:a.symbol,decimals:a.decimals,view_raw:String(value),
-      simulated_raw:String(value)},'payout');
-    data='0xbbeaec93'+word(32)+word(1)+word(item.token_id)+word(item.asset)+word(item.royalty?1:0);
-    title=item.royalty?'Royalty claim':'LP reward claim';
+    need(Array.isArray(d.claim_operations) && entries.length>0 && entries.length<=32 &&
+      entries.length===b.claims.length && d.claim_operations.length===entries.length,'claim count');
+    data='0xbbeaec93'+word(32)+word(entries.length);
+    for(const [i,item] of b.claims.entries()){
+      const {descriptor:asset,value:units}=entries[i];
+      need(asset.address===item.asset && units>0n,'claim selection');
+      expect(d.claim_operations[i],{...item,symbol:asset.symbol,decimals:asset.decimals,
+        view_raw:String(units),simulated_raw:String(units)},'payout');
+      data+=word(item.token_id)+word(item.asset)+word(item.royalty?1:0);
+    }
+    title=entries.length>1?'Reward claims':b.claims[0].royalty?'Royalty claim':'LP reward claim';
   } else {
     expect(anchor,{deployment_configuration_sha256:p.configuration,activation_configuration_sha256:cfg.identity,
       accounting_version:7,routing_version:3,review_policy_version:2,pricing_version:2,
@@ -138,27 +144,40 @@ export async function confirmedReview(p,s,c,q,d,read,signal,clock=()=>Math.floor
   const selected=claim?q.body.claims[0].token_id:q.body.token_id;
   need(selected===c.id,'selected NFT');
   if(claim)expect(d.provenance,s.deployment,'claim deployment');
-  let current=c;
-  if(block!==s.block){
-    const fetchAt=async view=>{
-      fresh();
-      const path='/v1/nfts/'+c.id+'/at/'+view.block+'/'+view.hash;
-      const item=await read(path,signal);
-      need(fresh()<result.until,'expired preview');
-      return reviewedPosition(p,view,c.id,item);
-    };
-    const original=await fetchAt(s);
-    expect(c,original,'original NFT changed');
-    current=await fetchAt(at);
-    const {ordinal,activated,status,shares,main,pool,legs,paid,allocated,principal}=c;
-    expect(current,{ordinal,activated,status,shares,main,pool,legs,paid,allocated,principal},'position changed');
+  // Read each distinct selected NFT once per anchor even if several
+  // currencies or both ledgers pay it in this batch.
+  const verified=new Map();
+  async function recheck(card){
+    if(verified.has(card.id))return verified.get(card.id);
+    let current=card;
+    if(block!==s.block){
+      const fetchAt=async view=>{
+        need(fresh()<result.until,'expired preview');
+        const path='/v1/nfts/'+card.id+'/at/'+view.block+'/'+view.hash;
+        const item=await read(path,signal);
+        need(fresh()<result.until,'expired preview');
+        return reviewedPosition(p,view,card.id,item);
+      };
+      expect(card,await fetchAt(s),'original NFT changed');
+      current=await fetchAt(at);
+      const {ordinal,activated,status,shares,main,pool,legs,paid,allocated,principal}=card;
+      expect(current,{ordinal,activated,status,shares,main,pool,legs,paid,allocated,principal},'position changed');
+    }
+    verified.set(card.id,current);
+    return current;
   }
   if(claim){
-    const [{asset,royalty}]=q.body.claims;
-    const source=royalty?'royalties':'lp';
-    need((!royalty||current.royaltiesOpen) &&
-      current.balances[source].find(x=>x.asset===asset)?.amount===q.value,'claim balance changed');
+    for(const [i,{token_id,asset,royalty}] of q.body.claims.entries()){
+      const card=s.cards.find(x=>x.id===token_id);
+      need(card?.activated,'funded NFT');
+      const current=await recheck(card);
+      const source=royalty?'royalties':'lp';
+      const units=q.entries?q.entries[i].value:q.value;
+      need((!royalty||current.royaltiesOpen) &&
+        current.balances[source].find(x=>x.asset===asset)?.amount===units,'claim balance changed');
+    }
   } else {
+    const current=await recheck(c);
     need(current.value!==null,'unavailable attached value');
     expect(d.current_attached_value,{available:true,usd_18:String(current.value),
       source:'NFT.currentLPValue',includes_attributed_idle_and_compound:true},'attached value');

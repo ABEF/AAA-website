@@ -22,17 +22,51 @@ export function inventory({chain,vault}) {
   });
   return table;
 }
+export const ARTWORK_CID='bafybeih6opdesrpb6hvle5ccui6ojfyaxgwawgfwi6mft4t2hopji6cxwy';
 export function imageName(card) {
+  need(Number.isSafeInteger(card.ordinal) && card.ordinal>=1 && card.ordinal<=1000 &&
+    ['dormant','activated','enhanced','singularity','lp_exited'].includes(card.stage),'artwork state');
   const stage=card.stage==='lp_exited'?'activated':card.stage;
   const name=catalog.bases[card.ordinal-1]+'-'+stage+'.svg';
   need(Object.hasOwn(catalog.images,name) && /^[a-z-]+\.svg$/.test(name),'artwork path');
   return name;
 }
-export async function picture(card,signal) {
-  const name=imageName(card);
-  const data=await bytes(new URL('../assets/nfts/'+name,import.meta.url),signal,1048576);
+async function verified(url,name,signal){
+  const data=await bytes(url,signal,1048576);
   const hash=await crypto.subtle.digest('SHA-256',data);
+  signal.throwIfAborted();
   need(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')===
     catalog.images[name],'image digest');
   return new Blob([data],{type:'image/svg+xml'});
+}
+
+// Keep both routes on the reviewed origin. An optional backup can only serve
+// this exact root and filename, with the same digest and overall time bound.
+export async function picture(card,signal,cid){
+  const name=imageName(card);
+  const primary=new URL('../assets/nfts/'+name,import.meta.url);
+  need(cid==null || cid===ARTWORK_CID,'unreviewed artwork root');
+  const until=performance.now()+30000;
+  async function load(url,ms){
+    signal.throwIfAborted();
+    const remaining=Math.min(ms,until-performance.now());
+    need(remaining>0,'artwork timeout');
+    const child=new AbortController(),cancel=()=>child.abort();
+    signal.addEventListener('abort',cancel,{once:true});
+    const timer=setTimeout(cancel,remaining);
+    try{
+      const data=await verified(url,name,child.signal);
+      need(performance.now()<until,'artwork timeout');
+      return data;
+    }finally{
+      clearTimeout(timer);
+      signal.removeEventListener('abort',cancel);
+    }
+  }
+  try{
+    return {blob:await load(primary,cid?15000:30000),backup:false};
+  }catch(error){
+    if(!cid || signal.aborted)throw error;
+    return {blob:await load('/ipfs/'+ARTWORK_CID+'/'+name,30000),backup:true};
+  }
 }

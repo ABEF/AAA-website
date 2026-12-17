@@ -40,3 +40,10 @@ summary {cursor:pointer}
 .cyan {color:#61deef} .blue {color:#7bafff} .ivory {color:#fffff0} .violet {color:#ca9eff}
 .amber {color:#ffcb6c} .emerald {color:#6beabc} .crimson {color:#ff7291} .onyx {color:#a7adbc}
 @media (max-width:570px){#owner {flex-basis:100%} .metrics {grid-template-columns:1fr 1fr} .metric {padding:10px} .metric strong {font-size:1rem} .metric .label {font-size:.65rem} article {padding:14px} .line {gap:8px}}
+
+.claims {margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#111520}
+.claims .line {margin:0}
+.claims h2 {margin:0}
+.claims button:first-of-type {border-color:var(--accent);color:var(--accent)}
+.claims .preview {max-width:760px}
+.claims .preview details {max-height:24rem;overflow:auto}

@@ -14,8 +14,9 @@ export async function bytes(input,signal,max,body) {
       redirect:'error',mode:'same-origin',referrerPolicy:'no-referrer',
       ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
     need(res.status===200 && res.body && Number(res.headers.get('content-length'))<=max,'service response');
-    if(url.pathname.startsWith('/v1/'))
-      need(res.headers.get('content-type')?.split(';')[0].trim()==='application/json','content type');
+    const type=res.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    const svg=url.pathname.endsWith('.svg') && !url.pathname.startsWith('/v1/');
+    need(type===(svg?'image/svg+xml':'application/json'),'content type');
     const reader=res.body.getReader(), chunks=[];
     let size=0;
     for(;;) {
@@ -58,7 +59,7 @@ export function decode(text) {
 }
 export async function request(path,signal,body) {
   need(path.startsWith('/v1/') &&
-    (!body||['/v1/transactions/prepare','/v1/activation/prepare'].includes(path)),'API path');
+    (!body||['/v1/transactions/prepare','/v1/activation/prepare','/v1/claims/plan'].includes(path)),'API path');
   const data=await bytes(path,signal,1048576,body);
   return decode(new TextDecoder('utf-8',{fatal:true}).decode(data));
 }

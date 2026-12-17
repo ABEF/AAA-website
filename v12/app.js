@@ -1,9 +1,10 @@
 import {RELEASE} from './release.js';
 import {V12Reader,address,ZERO,need} from './reader.js';
-import {inventory,picture} from './art.js';
+import {inventory,picture,imageName} from './art.js';
 import {catalog} from './catalog.js';
 import {request} from './transport.js';
 import {intent,confirmedReview} from './prepare.js';
+import {selection,checkPlan} from './claims.js';
 
 const by=id=>document.getElementById(id);
 const view=by('view'), status=by('status'), owner=by('owner');
@@ -100,16 +101,30 @@ function live(ctx) {
   return true;
 }
 async function art(ctx,c,box){
+  if(!live(ctx))return;
+  box.textContent='Checking artwork…';
+  let name,pending,url;
   try{
-    const blob=await picture(c,ctx.abort.signal);
+    name=imageName(c);
+    // Duplicate fixed looks may share bytes within this one wallet view.
+    pending=ctx.images.get(name)??picture(c,ctx.abort.signal,ctx.pins.artworkCid);
+    ctx.images.set(name,pending);
+    const {blob,backup}=await pending;
     if(!live(ctx))return;
     const img=el('img');
     img.alt='PoPL #'+c.ordinal+' · '+(c.stage==='lp_exited'?'Activated':title(c.stage));
-    img.src=URL.createObjectURL(blob);
-    ctx.urls.add(img.src);
+    if(backup)img.title='Verified image from the backup gateway';
+    url=URL.createObjectURL(blob);
+    ctx.urls.add(url);
+    img.src=url;
     await img.decode();
     if(live(ctx))box.replaceChildren(img);
-  }catch{if(live(ctx))box.textContent='Verified artwork unavailable';}
+  }catch{
+    if(url){URL.revokeObjectURL(url);ctx.urls.delete(url);}
+    if(ctx.images.get(name)===pending)ctx.images.delete(name);
+    if(live(ctx))box.replaceChildren(el('span','Verified artwork unavailable'),
+      button('Retry image',()=>art(ctx,c,box)));
+  }
 }
 function prepare(ctx,c,asset,kind,text,output,submit) {
   if(!live(ctx))return;
@@ -255,6 +270,97 @@ function card(ctx,c){
   a.append(info);
   return a;
 }
+function walletClaims(ctx){
+  const {snap:s,pins:p}=ctx;
+  if(!p.review?.claim || !s.ids.length || s.lifecycle.paused || !s.lifecycle.claims_available_by_lifecycle)return;
+  if(s.ids.length===s.cards.length && !s.cards.some(c=>c.activated &&
+    (c.balances.lp.some(x=>x.amount!==0n) || c.royaltiesOpen && c.balances.royalties.some(x=>x.amount!==0n))))return;
+  const panel=el('section',undefined,'claims');
+  const output=el('div');
+  output.setAttribute('role','status');
+  const launch=button('Preview claim all',()=>preview());
+  const top=el('div',undefined,'line');
+  top.append(el('h2','Claim rewards'),launch);
+  panel.append(top,el('p','LP rewards and royalties · up to 32 entries per review. Start on this page and check more groups as needed.','note'),output);
+  view.append(panel);
+
+  function entry(x){
+    const {claim,descriptor:a,ordinal,value}=x;
+    const label='#'+ordinal+' · '+(claim.royalty?'Royalty':'LP');
+    return row(label,(value===null?unavailable:exact(value,a.decimals))+' '+a.symbol);
+  }
+  async function preview(cursor){
+    if(!live(ctx))return;
+    ctx.preview?.abort();
+    const controller=ctx.preview=new AbortController();
+    const {signal}=controller;
+    const valid=()=>!signal.aborted && live(ctx);
+    signal.addEventListener('abort',()=>{
+      clearTimeout(controller.expiry);
+      output.replaceChildren();
+      launch.disabled=false;
+    },{once:true});
+    launch.disabled=true;
+    output.textContent='Checking confirmed rewards…';
+    try{
+      const group=await selection(p,s,request,signal,cursor);
+      if(!valid())return;
+      let result;
+      if(group.items.length){
+        output.textContent='Checking the next batch…';
+        const plan=await request('/v1/claims/plan',signal,group.body);
+        if(!valid())return;
+        result=await checkPlan(p,s,group,plan,request,signal);
+        if(!valid())return;
+      }
+      const accepted=result?.accepted??[],later=result?.deferred??[];
+      const box=el('div',undefined,'preview');
+      box.append(el('strong',accepted.length?'Next batch · unsigned':'No verified payout in this group'));
+      box.append(el('p',group.cards.length+' of '+s.ids.length+' NFTs in this group · '+
+        accepted.length+' of '+group.items.length+' selected entries ready.'));
+      if(result){
+        box.append(row('Portfolio block',String(s.block)),row('Preview block',String(result.block)));
+        controller.until=result.until*1000;
+        controller.expiry=setTimeout(()=>{
+          if(valid())output.textContent='Preview expired. Review again from confirmed balances.';
+        },Math.max(0,controller.until-Date.now()));
+      }
+      if(accepted.length){
+        const totals=new Map(), detail=section('NFTs and exact amounts');
+        for(const x of accepted){
+          const a=x.descriptor;
+          totals.set(a,(totals.get(a)??0n)+x.value);
+          detail.append(entry(x));
+          if(a.address!==ZERO)detail.append(el('p',a.address,'note'));
+        }
+        for(const [a,amount] of totals){
+          box.append(row(a.symbol,exact(amount,a.decimals)));
+          if(a.address!==ZERO)box.append(el('p',a.address,'note'));
+        }
+        box.append(detail,row('Claim router',result.to),row('Gas budget',exact(result.fee,18)+' ETH'),
+          el('p','Expires '+new Date(controller.until).toLocaleTimeString()+'. Refresh after confirmation before reviewing more.'));
+      }
+      const held=[...later,...group.unknown];
+      if(held.length){
+        const detail=section(held.length+' excluded or still to check');
+        for(const x of held){
+          const label=x.status==='unassessed'?'Review in a fresh batch':
+            x.status==='blocked'?'Above gas budget':'Unavailable or unverified';
+          detail.append(entry(x),el('p',label+' · '+x.descriptor.address,'note'));
+        }
+        box.append(detail);
+      }
+      if(group.next)box.append(el('p','More rewards or positions remain to check. A new review replaces this one.'),
+        button('Review next group',()=>preview(group.next)));
+      box.append(el('p','Nothing sent. No swaps.','note'));
+      output.replaceChildren(box);
+    }catch{
+      if(valid())output.textContent='Claim preview unavailable. Refresh to check ownership, balances and fees. Nothing sent.';
+    }finally{
+      if(valid())launch.disabled=false;
+    }
+  }
+}
 function render(ctx){
   const {snap:s,assets}=ctx;
   status.textContent=s.ids.length+' NFTs · Chain '+ctx.pins.chain+' · Confirmed block '+s.block+
@@ -265,6 +371,7 @@ function render(ctx){
   view.append(metrics,el('p','ETH excludes token balances. See each NFT for original currencies and principal.','note'),
     history(s.earned,assets));
   if(!s.ids.length){view.append(el('p','No NFTs at this address.'));return;}
+  walletClaims(ctx);
   const nav=el('div',undefined,'line');
   if(s.offset)nav.append(button('Previous',()=>open(s.offset-8)));
   nav.append(el('h2','Positions '+(s.offset+1)+'–'+(s.offset+s.cards.length)+' of '+s.ids.length));
@@ -279,7 +386,7 @@ async function open(offset=0){
   if(!address(account)||account===ZERO){status.textContent='Enter a nonzero Ethereum address.';return;}
   status.textContent='Checking confirmed holdings and earnings…';
   by('submit').textContent='Refresh';
-  const ctx=session={abort:new AbortController(),urls:new Set()};
+  const ctx=session={abort:new AbortController(),urls:new Set(),images:new Map()};
   try{
     artwork??=inventory(RELEASE);
     ctx.pins={...RELEASE,owner:account,artwork};
