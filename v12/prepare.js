@@ -1,5 +1,5 @@
 // Typed, unsigned review only. The site never sends a wallet request or accepts arbitrary calldata.
-import {ZERO, ORDER, raw, need, same, expect, integer, address, HASH, SHA, reviewedPosition} from './reader.js';
+import {WIRE,LIMITS,ZERO, ORDER, raw, need, same, expect, integer, address, HASH, SHA, reviewedPosition} from './reader.js';
 
 const word=n=>BigInt(n).toString(16).padStart(64,'0');
 const contract=a=>address(a) && a!==ZERO;
@@ -33,13 +33,13 @@ export function intent(p,s,c,asset,kind,text) {
 function price(g,policy,claim) {
   need(hash(policy.review_hash),'fee review');
   expect(g,{policy_schema:2,currency:'native',includes_all_network_components:true,
-    wallet_must_refresh:true,full_twenty_percent_headroom:true,configured_gas_limit:claim?'12000000':'32000000',
+    wallet_must_refresh:true,full_twenty_percent_headroom:true,configured_gas_limit:String(claim?LIMITS.claimGas:LIMITS.entryGas),
     fee_policy_review_hash:policy.review_hash},'gas policy');
   const estimate=raw(g.estimated_units),limit=raw(g.suggested_limit),unit=raw(g.price_wei);
   const cap=raw(g.configured_gas_limit),block=raw(g.confirmed_block_gas_limit);
   const effective=raw(g.effective_gas_limit),cost=limit*unit;
   need(effective===(cap<block?cap:block) && block<2n**64n && estimate>=21000n &&
-    limit===(estimate*120n+99n)/100n && limit<=effective && unit>0n &&
+    limit===(estimate*BigInt(100+LIMITS.padding)+99n)/100n && limit<=effective && unit>0n &&
     unit<=raw(policy.max_gas_price_wei) && cost<=raw(policy.max_network_fee_wei) &&
     cost===raw(g.suggested_limit_cost_wei) && unit*estimate===raw(g.estimated_fee_wei),'network fee');
   return cost;
@@ -51,12 +51,12 @@ export function review(p,s,q,d,now) {
   need(contract(cfg.target) && SHA.test(cfg.identity) && SHA.test(p.configuration) &&
     b.wallet===s.owner && integer(now) && integer(d.prepared_at) && integer(d.expires_at) &&
     s.timestamp<=d.prepared_at && d.prepared_at<=now && now<d.expires_at &&
-    d.expires_at<=Math.min(d.prepared_at+60,s.timestamp+p.maxAgeSeconds),'fresh draft');
+    d.expires_at<=Math.min(d.prepared_at+LIMITS.draft,s.timestamp+p.maxAgeSeconds),'fresh draft');
   expect(d,{schema:2,action:b.action,wallet_revalidation_required:true},'review');
   const anchor=d.provenance;
   expect(anchor,{block_number:s.block,block_hash:s.hash,block_timestamp:s.timestamp,
     confirmations:p.confirmations,eip1898_require_canonical:true,protocol_finalized:false,
-    mint_integration_version:3,protocol_policy_version:2,mint_artwork_profile:3,canonical_schema:12,
+    ...WIRE,
     artwork_order_hash:ORDER},'review anchor');
   need(integer(anchor.observed_head) && anchor.observed_head-s.block+1>=p.confirmations,'head');
   const fee=price(d.network_gas,cfg.fees,claim);
@@ -67,7 +67,7 @@ export function review(p,s,q,d,now) {
     expect(d,{kind:'unsigned_transaction_draft',approvals_required:false},'claim');
     expect(d.simulation,{succeeded:true,balance_overrides:false,gas_cap:d.network_gas.effective_gas_limit,
       gas_estimate:d.network_gas.estimated_units},'claim simulation');
-    need(Array.isArray(d.claim_operations) && entries.length>0 && entries.length<=32 &&
+    need(Array.isArray(d.claim_operations) && entries.length>0 && entries.length<=LIMITS.claims &&
       entries.length===b.claims.length && d.claim_operations.length===entries.length,'claim count');
     data='0xbbeaec93'+word(32)+word(entries.length);
     for(const [i,item] of b.claims.entries()){

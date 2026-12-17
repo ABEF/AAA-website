@@ -1,4 +1,4 @@
-import {freshKeccak} from '../deployment-source9.js';
+import {freshKeccak} from './keccak.js';
 import {catalog} from './catalog.js';
 import {ORDER, need, address} from './reader.js';
 import {bytes} from './transport.js';

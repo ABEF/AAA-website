@@ -1,6 +1,9 @@
 // Read-only consumer for the V12 original-deployment summary profile.
 // The integration supplies reviewed pins and a bounded strict-JSON GET transport.
 // Never reuse a snapshot across wallet or network changes. No signing method.
+// Wire identities are independent of the product release name.
+export const WIRE=Object.freeze({"canonical_schema":12,"mint_integration_version":3,"protocol_policy_version":2,"mint_artwork_profile":3});
+export const LIMITS=Object.freeze({"claims":32,"trials":10,"age":120,"draft":60,"claimGas":12000000,"entryGas":32000000,"padding":20});
 const ZERO = '0x' + '0'.repeat(40);
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 const HASH = /^0x[0-9a-f]{64}$/;
@@ -31,7 +34,7 @@ async function digest(ids) {
 function profile(p) {
   need([31337,4663].includes(p.chain) && address(p.nft) && p.nft!==ZERO && address(p.owner) &&
        p.owner!==ZERO && integer(p.confirmations) && p.confirmations>0 && SHA.test(p.configuration) &&
-       integer(p.maxAgeSeconds) && p.maxAgeSeconds>0 && p.maxAgeSeconds<=120,'pins');
+       integer(p.maxAgeSeconds) && p.maxAgeSeconds>0 && p.maxAgeSeconds<=LIMITS.age,'pins');
   need(Array.isArray(p.assets) && p.assets.length>0 && p.assets.length<=66 && p.assets[0].address===ZERO &&
        p.assets.every((a,i)=>address(a.address) && (!i || a.address>p.assets[i-1].address) &&
            integer(a.decimals) && a.decimals<=18 && typeof a.symbol==='string' && a.symbol.length>0),'assets');
@@ -59,8 +62,7 @@ function period(list,selected) {
 function anchored(p,life,b,h,t,row,earnedCard=false){
   expect(row,{chain_id:p.chain,lifecycle:life},'lifecycle');
   expect(row.provenance,{block_number:b,block_hash:h,block_timestamp:t,confirmations:p.confirmations,
-    configuration_sha256:p.configuration,canonical_schema:12,mint_integration_version:3,protocol_policy_version:2,
-    mint_artwork_profile:3,artwork_order_hash:ORDER,finality:'confirmation_depth_only',
+    configuration_sha256:p.configuration,...WIRE,artwork_order_hash:ORDER,finality:'confirmation_depth_only',
     ...(earnedCard?{}:{accounting_version:7,protocol_finalized:false,eip1898_require_canonical:true})},'anchor identity');
   need(integer(row.provenance.observed_head) && row.provenance.observed_head-b+1>=p.confirmations,'confirmations');
 }
@@ -346,7 +348,7 @@ export class V12Reader {
       cards.push({...card,earned,payouts});
     }
     active();
-    const snapshotResult={lifecycle:life,deployment,mintedCount:history.minted_count,offset,owner:p.owner,block:b,hash:h,timestamp:t,ids,lp,native,earned:complete?{all,day}:null,cards};
+    const snapshotResult={quotes,lifecycle:life,deployment,mintedCount:history.minted_count,offset,owner:p.owner,block:b,hash:h,timestamp:t,ids,lp,native,earned:complete?{all,day}:null,cards};
     this.#expires=expired;
     this.#result=structuredClone(snapshotResult);
     return snapshotResult;

@@ -10,10 +10,10 @@ public configuration, builds and hosted sites are independent.
 Use the [V12 operating procedure](https://github.com/ABEF/AAA/blob/main/docs/OPERATOR_MANUAL.md#review-the-v12-portfolio)
 for the isolated browser check. The [technical reference](https://github.com/ABEF/AAA/blob/main/docs/FRONTEND_API.md#v12-browser-profile)
 covers the reviewed deployment, same-origin API, exact addresses, gas and fee
-pins and revalidation. Include the existing pure Keccak helper in
-`deployment-source9.js` and the reviewed `assets/nfts/` tree in an isolated
-review copy. Serving this folder by itself is insufficient. There is no
-fallback to demo balances or the last wallet. Keep the public release null.
+pins and revalidation. Assemble the single [PoPL release](https://github.com/ABEF/AAA/blob/main/docs/DEPLOYMENT_PREPARATION.md#fixed-artwork-release-candidate)
+with its reviewed artwork. The Keccak helper is local to `v12/`. Historical
+clients, the signer and demo code stay outside this release. Keep the public
+configuration null. Missing deployment data never falls back to demo balances.
 
 In V12 the portfolio keeps its confirmed block. A newer unsigned preview
 checks that NFT at both block hashes and labels both blocks. A changed
@@ -25,6 +25,12 @@ up to 32 funded NFT, currency and reward-type combinations. Check the
 included amounts, exclusions and any further groups. A fresh review
 replaces the previous preview. No wallet access or automatic submission
 is enabled. Individual actions are still available.
+
+The preview combines eligible balances by currency address across NFTs and
+both ledgers before testing the $1 threshold. Exactly $1 qualifies. Smaller
+totals and unpriced tokens have separate opt-ins. Unreadable balances are
+reported separately. Continue discovery to include later NFTs, then review
+the simulated selection and fee ceiling. Exclusion never changes entitlement.
 
 The optional same-origin artwork backup requires the exact reviewed
 `artworkCid` and the corresponding verified files. A failed image can be

@@ -1,10 +1,10 @@
 import {RELEASE} from './release.js';
-import {V12Reader,address,ZERO,need} from './reader.js';
+import {LIMITS,V12Reader,address,ZERO,need} from './reader.js';
 import {inventory,picture,imageName} from './art.js';
 import {catalog} from './catalog.js';
 import {request} from './transport.js';
 import {intent,confirmedReview} from './prepare.js';
-import {selection,checkPlan} from './claims.js';
+import {selection,checkPlan,estimate} from './claims.js';
 
 const by=id=>document.getElementById(id);
 const view=by('view'), status=by('status'), owner=by('owner');
@@ -281,7 +281,19 @@ function walletClaims(ctx){
   const launch=button('Preview claim all',()=>preview());
   const top=el('div',undefined,'line');
   top.append(el('h2','Claim rewards'),launch);
-  panel.append(top,el('p','LP rewards and royalties · up to 32 entries per review. Start on this page and check more groups as needed.','note'),output);
+  function option(label){
+    const wrapper=el('label'),input=el('input');
+    input.type='checkbox';
+    input.addEventListener('change',()=>ctx.preview?.abort());
+    wrapper.append(input,document.createTextNode(label));
+    settings.append(wrapper);
+    return input;
+  }
+  const settings=el('div',undefined,'claim-options');
+  const small=option('Include balances under $1');
+  const unpriced=option('Include tokens without a USD price');
+  panel.append(top,el('p','LP rewards and royalties · $1 minimum per currency across your NFTs. Smaller amounts keep accumulating.','note'),
+    settings,el('p','Up to '+LIMITS.claims+' entries per review. Check further groups for larger wallets.','note'),output);
   view.append(panel);
 
   function entry(x){
@@ -303,7 +315,7 @@ function walletClaims(ctx){
     launch.disabled=true;
     output.textContent='Checking confirmed rewards…';
     try{
-      const group=await selection(p,s,request,signal,cursor);
+      const group=await selection(p,s,request,signal,cursor,{small:small.checked,unpriced:unpriced.checked});
       if(!valid())return;
       let result;
       if(group.items.length){
@@ -316,7 +328,7 @@ function walletClaims(ctx){
       const accepted=result?.accepted??[],later=result?.deferred??[];
       const box=el('div',undefined,'preview');
       box.append(el('strong',accepted.length?'Next batch · unsigned':'No verified payout in this group'));
-      box.append(el('p',group.cards.length+' of '+s.ids.length+' NFTs in this group · '+
+      box.append(el('p',group.scanned+' of '+s.ids.length+' NFTs checked · '+
         accepted.length+' of '+group.items.length+' selected entries ready.'));
       if(result){
         box.append(row('Portfolio block',String(s.block)),row('Preview block',String(result.block)));
@@ -326,27 +338,45 @@ function walletClaims(ctx){
         },Math.max(0,controller.until-Date.now()));
       }
       if(accepted.length){
-        const totals=new Map(), detail=section('NFTs and exact amounts');
+        const values=estimate(s,accepted,result.fee), detail=section('NFTs and exact amounts');
         for(const x of accepted){
           const a=x.descriptor;
-          totals.set(a,(totals.get(a)??0n)+x.value);
           detail.append(entry(x));
           if(a.address!==ZERO)detail.append(el('p',a.address,'note'));
         }
-        for(const [a,amount] of totals){
+        for(const [a,amount] of values.totals){
           box.append(row(a.symbol,exact(amount,a.decimals)));
           if(a.address!==ZERO)box.append(el('p',a.address,'note'));
         }
-        box.append(detail,row('Claim router',result.to),row('Gas budget',exact(result.fee,18)+' ETH'),
-          el('p','Expires '+new Date(controller.until).toLocaleTimeString()+'. Refresh after confirmation before reviewing more.'));
+        box.append(detail,row('Claim router',result.to),row('Gas budget',exact(result.fee,18)+' ETH'));
+        if(values.gas!==null)box.append(row('Gas budget in USD',usd(values.gas)));
+        if(values.net!==null){
+          box.append(row('Batch value',usd(values.gross)));
+          if(values.net>0n)box.append(row('After gas budget · estimate',usd(values.net)));
+          else box.append(el('p','The gas budget covers or exceeds this batch’s value. Consider waiting for more rewards.','note'));
+        }else box.append(el('p','Estimated net value unavailable. Check the original amounts and ETH gas budget.','note'));
+        box.append(el('p','Expires '+new Date(controller.until).toLocaleTimeString()+'. Refresh after confirmation before reviewing more.'));
       }
       const held=[...later,...group.unknown];
       if(held.length){
         const detail=section(held.length+' excluded or still to check');
         for(const x of held){
           const label=x.status==='unassessed'?'Review in a fresh batch':
-            x.status==='blocked'?'Above gas budget':'Unavailable or unverified';
+            x.status==='blocked'?'Budget or balance limit':'Unavailable or unverified';
           detail.append(entry(x),el('p',label+' · '+x.descriptor.address,'note'));
+        }
+        box.append(detail);
+      }
+      if(group.retained.length){
+        const detail=section('Balances kept for later');
+        for(const x of group.retained){
+          const a=x.descriptor;
+          if(x.value){
+            const label=x.reason==='unpriced'?'No USD price':x.reason==='small'?'Under $1':'Subtotal · still checking';
+            detail.append(row(label,exact(x.value,a.decimals)+' '+a.symbol));
+          }
+          if(x.missing)detail.append(row(a.symbol,'Unavailable · '+x.missing+' entries'));
+          if(a.address!==ZERO)detail.append(el('p',a.address,'note'));
         }
         box.append(detail);
       }
